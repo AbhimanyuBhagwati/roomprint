@@ -1,0 +1,556 @@
+#!/usr/bin/env node
+// The `roomprint` command for the Mac.
+//
+//   roomprint            open the viewer in the browser (starts the server if needed)
+//   roomprint serve      run the viewer's server in this terminal
+//   roomprint list       the scans on this Mac
+//   roomprint brief ID   print a scan's description for a language model
+//   roomprint sizes ID   every size in a scan, in metres and feet
+//   roomprint apply ID FILE   try an edit list from a model against a scan, print the result
+//   roomprint import X   take in a scan folder or a .zip shared from the phone
+//   roomprint check ID   line the photos up, measure from the depth points and in the photos again (import does this itself)
+//   roomprint pull       copy what is new off the iPhone, by cable or over the same Wi-Fi
+//   roomprint phone      build the app and put it on the connected iPhone
+//
+// Scans live in ~/Roomprint/scans (override with ROOMPRINT_HOME). The server listens on
+// 127.0.0.1 only.
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { execFileSync, spawn, spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const core = require(path.join(ROOT, 'ios/Roomprint/Resources/roomprint-core.js'));
+const lidar = require(path.join(ROOT, 'ios/Roomprint/Resources/roomprint-lidar.js'));
+const ask = require('./ask.js');
+const surfaces = require('./surfaces.js');
+const HOME = process.env.ROOMPRINT_HOME || path.join(os.homedir(), 'Roomprint');
+const SCANS = path.join(HOME, 'scans');
+const SAMPLES = path.join(ROOT, 'samples');
+const PORT = Number(process.env.ROOMPRINT_PORT || 4780);
+const BUNDLE_ID = 'app.roomprint.Roomprint';
+const DEVELOPER_DIR = '/Applications/Xcode.app/Contents/Developer';
+const xenv = Object.assign({}, process.env, { DEVELOPER_DIR });
+
+// ---------- scans on disk ----------
+
+function scanDirs() {
+  const found = [];
+  [[SCANS, 'scan'], [SAMPLES, 'sample']].forEach(([base, kind]) => {
+    if (!fs.existsSync(base)) return;
+    fs.readdirSync(base).sort().forEach(name => {
+      const dir = path.join(base, name);
+      if (fs.existsSync(path.join(dir, 'raw.json'))) found.push({ id: (kind === 'sample' ? 'sample-' : '') + name, dir, kind });
+    });
+  });
+  return found;
+}
+function scanById(id) { return scanDirs().find(s => s.id === id) || null; }
+// raw.json is never changed. What the depth maps and the photos add is kept beside it:
+// alignment.json (where the photos belong on the plan), lidar.json (the sizes measured again
+// from the depth points) and edges.json (the sizes measured again in the photos).
+function loadRaw(dir) {
+  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'raw.json'), 'utf8'));
+  ['alignment', 'lidar', 'edges'].forEach(k => { const file = path.join(dir, k + '.json'); if (fs.existsSync(file)) raw[k] = JSON.parse(fs.readFileSync(file, 'utf8')); });
+  return raw;
+}
+function loadRoom(scan) { return core.fromRoomPlan(loadRaw(scan.dir)); }
+// Lines the photos up with the plan, measures from the depth points and then in the photos. Null without depth maps.
+function checkFolder(dir) {
+  const raw = JSON.parse(fs.readFileSync(path.join(dir, 'raw.json'), 'utf8'));
+  if (!(raw.photos || []).some(p => p.depth)) { ['alignment', 'lidar', 'edges'].forEach(k => fs.rmSync(path.join(dir, k + '.json'), { force: true })); return null; }
+  const texts = JSON.parse(lidar.processFiles(raw, f => { try { return fs.readFileSync(path.join(dir, f)); } catch (e) { return null; } }));
+  Object.keys(texts).forEach(name => fs.writeFileSync(path.join(dir, name), texts[name]));
+  return Object.assign({ alignment: JSON.parse(texts['alignment.json']), lidar: JSON.parse(texts['lidar.json']) }, checkPhotos(dir, raw, texts['alignment.json']));
+}
+// Measures in the photos and writes edges.json: { edges }, or { noEdges: why } when that could not be done.
+function checkPhotos(dir, raw, alignment) {
+  const file = path.join(dir, 'edges.json'), job = core.edgesJob(raw, alignment);
+  fs.rmSync(file, { force: true });
+  if (!job) return { noEdges: 'there is nothing to measure in them' };
+  const tool = edgesTool();
+  if (!tool) return { noEdges: 'that needs Xcode\'s Swift compiler, which this Mac does not have' };
+  const got = spawnSync(tool, [dir], { input: job, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (got.status !== 0) return { noEdges: String(got.stderr || got.error || '').trim() || 'the program that does it stopped' };
+  fs.writeFileSync(file, got.stdout);
+  return { edges: JSON.parse(got.stdout) };
+}
+// The phone's own code for that (PhotoEdges.swift) as a small program, built the first time it is
+// needed and again when the code has changed. It is kept with this Mac's other throw-away files.
+function edgesTool() {
+  const from = ['ios/Roomprint/Scan/Whole.swift', 'ios/Roomprint/Scan/PhotoEdges.swift', 'tools/edges.swift'].map(f => path.join(ROOT, f)), sum = require('crypto').createHash('sha256');
+  from.forEach(f => sum.update(fs.readFileSync(f)));
+  const dir = process.env.ROOMPRINT_CACHE || path.join(os.homedir(), 'Library/Caches/Roomprint'), tool = path.join(dir, 'edges-' + sum.digest('hex').slice(0, 16));
+  if (fs.existsSync(tool)) return tool;
+  const env = fs.existsSync(DEVELOPER_DIR) ? xenv : process.env, part = tool + '.' + process.pid;
+  fs.mkdirSync(dir, { recursive: true });
+  const made = spawnSync('xcrun', ['--sdk', 'macosx', 'swiftc', '-O', '-wmo', '-parse-as-library', ...from, '-o', part], { env, encoding: 'utf8' });
+  if (made.status !== 0) { fs.rmSync(part, { force: true }); return null; }
+  fs.readdirSync(dir).filter(f => /^edges-[0-9a-f]{16}$/.test(f)).forEach(f => fs.rmSync(path.join(dir, f), { force: true }));
+  fs.renameSync(part, tool);
+  return tool;
+}
+function sayCheck(got) {
+  if (!got) return console.log('    no depth maps, so nothing could be checked');
+  got.alignment.groups.forEach(g => console.log('    photos ' + g.first + '-' + g.last + ': ' + (g.matrix ? 'lined up with the plan, typical wall error ' + (g.errorBefore * 100).toFixed(0) + ' cm before, ' + (g.errorAfter * 100).toFixed(0) + ' cm after' : 'not placed (' + g.why + ')')));
+  const L = got.lidar, c = L.ceiling, tops = Object.keys(L.tops);
+  console.log('    ' + L.points.toLocaleString('en-US') + ' depth points from ' + L.photos + ' photos');
+  if (c) console.log('    ceiling ' + c.m.toFixed(2) + ' m above the floor (' + c.low.toFixed(2) + ' to ' + c.high.toFixed(2) + ' in ' + c.places + ' places); the scanner said ' + c.scan.toFixed(2));
+  const said = (s, word, pm) => s.m.toFixed(2) + (pm ? ' ±' + Math.ceil(s.error * 100 - 1e-6) + ' cm' : '') + ' ' + word + ' (scanner ' + s.scan.toFixed(2) + ')';
+  tops.forEach(id => { const t = L.tops[id]; console.log('    ' + id + ': ' + [said(t, 'high')].concat(t.width ? said(t.width, 'wide', 1) : [], t.depth ? said(t.depth, 'deep', 1) : []).join(', ')); });
+  console.log('    wall surfaces found: ' + (Object.keys(L.walls).join(', ') || 'none'));
+  if (!got.edges) return console.log('    not measured in the photos: ' + got.noEdges);
+  const seen = Object.entries(got.edges.openings).concat(Object.entries(got.edges.boxes)), inPhoto = (s, word) => s ? [s.m.toFixed(2) + ' ±' + Math.max(1, Math.ceil(s.error * 100 - 1e-6)) + ' cm ' + word] : [];
+  console.log('    measured in the photos: ' + (seen.map(([id, e]) => id + ' ' + inPhoto(e.width, 'wide').concat(inPhoto(e.height, 'high')).join(', ')).join('; ') || 'nothing for certain'));
+}
+// The same text the phone writes: both ask the shared logic for the files. All of them are written, so
+// that nothing an older version made of the scan is left beside them.
+function writeDerived(dir) {
+  const raw = loadRaw(dir), at = name => path.join(dir, name);
+  const texts = JSON.parse(core.files(raw, { alignment: raw.alignment, lidar: raw.lidar, edges: raw.edges, tape: readTape(dir) }));
+  Object.keys(texts).filter(name => name.includes('.')).forEach(name => fs.writeFileSync(at(name), texts[name]));
+  ['floorplan.png', 'built.json'].forEach(name => fs.rmSync(at(name), { force: true }));          // built.json says which version on the phone made them
+  spawnSync('/usr/bin/sips', ['-s', 'format', 'png', at('floorplan.svg'), '--out', at('floorplan.png')], { stdio: 'ignore' });
+  return { room: JSON.parse(texts['room.json']), summary: JSON.parse(texts['summary.json']) };
+}
+// Sizes measured by hand, kept beside the scan: { version, tape: { id: { key: { m, at } } } }.
+// `m` is null for one that was taken back, so that a later copy does not bring it back.
+function readTape(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'tape.json'), 'utf8')).tape || {}; } catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
+}
+function writeTape(dir, tape) { fs.writeFileSync(path.join(dir, 'tape.json'), JSON.stringify({ version: 1, tape }, null, 1)); }
+function mergeTape(a, b) {       // the later entry wins
+  const out = JSON.parse(JSON.stringify(a));
+  Object.keys(b).forEach(id => Object.keys(b[id]).forEach(key => {
+    const old = (out[id] || {})[key];
+    if (!old || String(b[id][key].at) > String(old.at)) (out[id] = out[id] || {})[key] = b[id][key];
+  }));
+  return out;
+}
+function designsOf(scan) {
+  const dir = path.join(scan.dir, 'designs');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort().map(f => f.slice(0, -5));
+}
+function describe(scan) {
+  try {
+    const room = loadRoom(scan);
+    return { id: scan.id, kind: scan.kind, name: room.name, capturedAt: room.capturedAt, summary: core.summary(room), designs: designsOf(scan),
+      sensors: room.sensors, hasModel: fs.existsSync(path.join(scan.dir, 'room.usdz')) };
+  } catch (e) {
+    return { id: scan.id, kind: scan.kind, name: scan.id, error: String(e.message || e), designs: [] };
+  }
+}
+// Where what the viewer makes of a scan is kept: beside the scan. What it makes of the sample goes where
+// the scans are too, so that nothing in this project changes when somebody looks at it.
+function madeOf(scan) { return scan.kind === 'sample' ? path.join(HOME, 'samples', scan.id) : scan.dir; }
+// The plan as the viewer shows it, in the words of room.json.
+function planText(dir) { const raw = loadRaw(dir); return JSON.parse(core.files(raw, { alignment: raw.alignment, lidar: raw.lidar, edges: raw.edges }))['room.json']; }
+function safeName(s) { return String(s).replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 80); }
+
+// ---------- server ----------
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.md': 'text/markdown; charset=utf-8', '.f32': 'application/octet-stream', '.u8': 'application/octet-stream',
+  '.usdz': 'model/vnd.usdz+zip', '.obj': 'text/plain' };
+
+function sendFile(res, file) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+function inside(base, rel) {
+  const full = path.resolve(base, rel);
+  return full === base || full.startsWith(base + path.sep) ? full : null;
+}
+function json(res, code, body) { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); }
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  // Only this Mac's own browser pages may change anything.
+  if (req.method !== 'GET' && req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(req.headers.origin)) return json(res, 403, { error: 'wrong origin' });
+
+  if (parts[0] === 'api' && parts[1] === 'scans' && parts.length === 2 && req.method === 'GET') return json(res, 200, scanDirs().map(describe));
+  if (parts[0] === 'api' && parts[1] === 'scans' && parts[2]) {
+    const scan = scanById(parts[2]);
+    if (!scan) return json(res, 404, { error: 'no such scan' });
+    if (parts[3] === 'designs' && parts[4]) {
+      const name = safeName(parts[4]);
+      if (!name) return json(res, 400, { error: 'bad name' });
+      const file = path.join(scan.dir, 'designs', name + '.json');
+      if (req.method === 'GET') return sendFile(res, file);
+      if (req.method === 'PUT') {
+        const body = JSON.parse((await readBody(req, 2e6)).toString('utf8'));
+        if (!Array.isArray(body.edits)) return json(res, 400, { error: 'a design needs an edits list' });
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(Object.assign({ roomprintEdits: core.VERSION }, body, { name, savedAt: new Date().toISOString() }), null, 1));
+        return json(res, 200, { ok: true, name, designs: designsOf(scan) });
+      }
+      if (req.method === 'DELETE') { fs.rmSync(file, { force: true }); return json(res, 200, { ok: true, designs: designsOf(scan) }); }
+    }
+    if (parts[3] === 'tape') {
+      if (req.method === 'GET') return json(res, 200, readTape(scan.dir));
+      if (req.method === 'PUT') {
+        const body = JSON.parse((await readBody(req, 1e5)).toString('utf8')), id = String(body.id || ''), key = String(body.key || '');
+        if (!/^[a-z0-9-]{1,80}$/.test(id) || !/^(length|width|depth|height)$/.test(key) || !(body.m === null || (body.m > 0 && body.m < 100))) return json(res, 400, { error: 'that is not a size' });
+        const tape = mergeTape(readTape(scan.dir), { [id]: { [key]: { m: body.m, at: new Date().toISOString() } } });
+        writeTape(scan.dir, tape);
+        if (scan.kind === 'scan') writeDerived(scan.dir);          // ROOM.md lists what was measured by hand
+        return json(res, 200, tape);
+      }
+    }
+    if (parts[3] === 'surfaces' && req.method === 'GET') return json(res, 200, surfaces.look(scan.dir, madeOf(scan), () => planText(scan.dir)));
+    if (parts[3] === 'bundle' && req.method === 'POST') {
+      // The files to hand to a language model, written next to the scan and shown in Finder.
+      const body = JSON.parse((await readBody(req, 40e6)).toString('utf8'));
+      const dir = path.join(madeOf(scan), 'for-ai');
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'ROOM.md'), String(body.brief || ''));
+      if (body.planPng) fs.writeFileSync(path.join(dir, 'floorplan.png'), Buffer.from(String(body.planPng).split(',').pop(), 'base64'));
+      (body.photos || []).forEach(rel => {
+        const src = inside(scan.dir, rel);
+        if (src && fs.existsSync(src)) fs.copyFileSync(src, path.join(dir, path.basename(src)));
+      });
+      if (body.reveal !== false) spawn('open', [dir], { stdio: 'ignore', detached: true }).unref();
+      return json(res, 200, { ok: true, dir, files: fs.readdirSync(dir) });
+    }
+    if (parts[3] === 'ask' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req, 40e6)).toString('utf8'));
+      if (!String(body.request || '').trim()) return json(res, 400, { error: 'nothing was asked' });
+      const photos = (body.photos || []).slice(0, 16).map(rel => inside(scan.dir, rel)).filter(f => f && fs.existsSync(f));
+      return json(res, 200, { job: ask.start({ engine: String(body.engine || ''), request: String(body.request), brief: String(body.brief || ''), history: body.history || [], planPng: body.planPng, photos }) });
+    }
+    return json(res, 404, { error: 'unknown request' });
+  }
+  if (parts[0] === 'api' && parts.length === 2 && Object.prototype.hasOwnProperty.call(phoneJobs, parts[1])) {
+    if (req.method === 'POST') return json(res, 200, startPhoneJob(parts[1]));
+    if (req.method === 'GET') return json(res, 200, parts[1] === 'phone' && ENDED.includes(phoneJobs.phone.step) ? Object.assign({ until: goodUntil() }, phoneJobs.phone) : phoneJobs[parts[1]]);
+  }
+  if (parts[0] === 'api' && parts[1] === 'engines' && req.method === 'GET') return json(res, 200, await ask.engines());
+  if (parts[0] === 'api' && parts[1] === 'jobs' && parts[2]) {
+    if (req.method === 'DELETE') { ask.stop(parts[2]); return json(res, 200, { ok: true }); }
+    const j = ask.job(parts[2]);
+    return j ? json(res, 200, j) : json(res, 404, { error: 'no such request' });
+  }
+  if (req.method !== 'GET') return json(res, 405, { error: 'not allowed' });
+  if (parts[0] === 'scan' && parts[1]) {
+    const scan = scanById(parts[1]);
+    const file = scan && inside(/^surfaces(\.json)?$/.test(parts[2] || '') ? madeOf(scan) : scan.dir, parts.slice(2).join('/'));
+    if (!file) { res.writeHead(404); return res.end('not found'); }
+    if (parts[2] === 'raw.json') return json(res, 200, loadRaw(scan.dir));
+    return sendFile(res, file);
+  }
+  if (url.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+  if (['/core.js', '/shapes.js', '/arrange.js'].includes(url.pathname)) return sendFile(res, path.join(ROOT, 'ios/Roomprint/Resources/roomprint-' + url.pathname.slice(1)));
+  const file = inside(path.join(ROOT, 'viewer'), parts.join('/') || 'index.html');
+  if (!file) { res.writeHead(404); return res.end('not found'); }
+  sendFile(res, file);
+}
+
+function serve() {
+  fs.mkdirSync(SCANS, { recursive: true });
+  const server = http.createServer((req, res) => handle(req, res).catch(e => json(res, 500, { error: String(e.message || e) })));
+  server.listen(PORT, '127.0.0.1', () => console.log('Roomprint viewer: http://127.0.0.1:' + PORT + '   (scans in ' + SCANS + ')'));
+  server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? 'Port ' + PORT + ' is in use. Is the viewer already running?' : e.message); process.exit(1); });
+}
+function isUp() {
+  return new Promise(resolve => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: '/api/scans', timeout: 800 }, r => { r.resume(); resolve(r.statusCode === 200); });
+    req.on('error', () => resolve(false)); req.on('timeout', () => { req.destroy(); resolve(false); });
+  });
+}
+
+// ---------- phone ----------
+
+function devices() {
+  const tmp = path.join(os.tmpdir(), 'roomprint-devices-' + process.pid + '.json');
+  const r = spawnSync('xcrun', ['devicectl', 'list', 'devices', '--json-output', tmp], { env: xenv, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('could not ask Xcode for connected devices:\n' + (r.stderr || r.stdout));
+  const list = JSON.parse(fs.readFileSync(tmp, 'utf8')).result.devices || [];
+  fs.rmSync(tmp, { force: true });
+  // Newer Xcodes list simulators here too; only real phones can be scanned with.
+  return list.filter(d => (d.hardwareProperties || {}).platform === 'iOS' && (d.hardwareProperties || {}).reality !== 'simulated')
+    .map(d => ({ id: d.identifier, udid: (d.hardwareProperties || {}).udid, name: (d.deviceProperties || {}).name, model: (d.hardwareProperties || {}).marketingName,
+      state: (d.connectionProperties || {}).tunnelState, paired: (d.connectionProperties || {}).pairingState }));
+}
+const NO_PHONE = 'No iPhone was found. Connect it with its cable, unlock it, and tap Trust if it asks.';
+function importFolder(src, quiet) {
+  if (!fs.existsSync(path.join(src, 'raw.json'))) return false;
+  const raw = JSON.parse(fs.readFileSync(path.join(src, 'raw.json'), 'utf8'));
+  const id = safeName(path.basename(src)) || safeName(raw.id) || 'scan-' + Date.now();
+  const dest = path.join(SCANS, id);
+  fs.mkdirSync(SCANS, { recursive: true });
+  if (path.resolve(src) !== dest) {
+    // Designs made on the Mac stay; everything the phone wrote is refreshed.
+    fs.mkdirSync(dest, { recursive: true });
+    // Tape sizes may have been typed on either side, so those are joined.
+    const tape = mergeTape(readTape(dest), readTape(src));
+    fs.cpSync(src, dest, { recursive: true, force: true, preserveTimestamps: true, filter: f => !NOTES.test(path.relative(src, f)) });
+    if (Object.keys(tape).length) writeTape(dest, tape);
+  }
+  let got = null, failed = null;
+  try { got = checkFolder(dest); } catch (e) { failed = e.message; }
+  const built = writeDerived(dest);
+  if (!quiet) {
+    const s = built.summary;
+    console.log('  ' + id + ': "' + built.room.name + '", ' + s.floorArea + ' m², ' + s.walls + ' walls, ' + s.objects + ' objects, ' + s.photos + ' photos');
+    if (failed) console.error('    could not check the scan against its depth maps: ' + failed); else sayCheck(got);
+  }
+  return true;
+}
+function importPath(src) {
+  src = path.resolve(src);
+  if (src.toLowerCase().endsWith('.zip')) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'roomprint-zip-'));
+    execFileSync('ditto', ['-x', '-k', src, tmp]);
+    const n = importTree(tmp);
+    fs.rmSync(tmp, { recursive: true, force: true });
+    return n;
+  }
+  return importTree(src);
+}
+function importTree(dir) {
+  if (importFolder(dir)) return 1;
+  let n = 0;
+  fs.readdirSync(dir, { withFileTypes: true }).forEach(e => { if (e.isDirectory() && importFolder(path.join(dir, e.name))) n++; });
+  return n;
+}
+// The phone, as far as copying goes: its name, the files of its scans, and a way to bring one
+// file or one whole folder over. It answers by cable and over the same Wi-Fi.
+function reachPhone() {
+  const stand = process.env.ROOMPRINT_PULL_FROM;             // a folder standing in for the phone, for the tests
+  if (stand) return !fs.existsSync(stand) ? null : {
+    name: 'the test phone',
+    files: () => fs.readdirSync(stand, { recursive: true }).map(f => ({ path: f, st: fs.statSync(path.join(stand, f)) })).filter(f => f.st.isFile()).map(f => ({ path: f.path, size: f.st.size, at: f.st.mtimeMs })),
+    copy: async (rel, to) => { await new Promise(r => setTimeout(r, 500)); fs.cpSync(path.join(stand, rel), to, { recursive: true, preserveTimestamps: true }); }
+  };
+  const list = devices();
+  if (!list.length) return null;
+  const phone = list.find(d => d.state === 'connected') || list[0], where = ['--device', phone.id, '--domain-type', 'appDataContainer', '--domain-identifier', BUNDLE_ID];
+  return {
+    name: phone.name || 'the iPhone',
+    files() {
+      const out = path.join(os.tmpdir(), 'roomprint-files-' + process.pid + '.json');
+      const r = spawnSync('xcrun', ['devicectl', 'device', 'info', 'files', ...where, '--timeout', '40', '--subdirectory', 'Documents/scans', '--json-output', out], { env: xenv, encoding: 'utf8', maxBuffer: 1 << 28 });
+      const said = r.stderr + r.stdout;
+      if (r.status !== 0) { fs.rmSync(out, { force: true }); if (/no such file/i.test(said)) return []; throw new Error(said); }
+      const found = JSON.parse(fs.readFileSync(out, 'utf8')).result.files; fs.rmSync(out, { force: true });
+      return found.filter(f => !f.resources.isDirectory).map(f => ({ path: f.relativePath, size: f.metadata.size, at: Date.parse(f.metadata.lastModDate) }));
+    },
+    copy: (rel, to) => new Promise((ok, no) => {
+      const c = spawn('xcrun', ['devicectl', 'device', 'copy', 'from', ...where, '--source', 'Documents/scans/' + rel, '--destination', to], { env: xenv, stdio: ['ignore', 'pipe', 'pipe'] });
+      let said = ''; c.stdout.on('data', d => { said += d; }); c.stderr.on('data', d => { said += d; });
+      c.on('error', no); c.on('close', code => (code === 0 ? ok() : no(new Error(said))));
+    })
+  };
+}
+// These are worked out from the rest of a scan, and are worked out again here.
+const MADE = /^(ROOM\.md|room\.json|floorplan\.(svg|png)|drawing\.json|summary\.json|share\.json|built\.json|alignment\.json|lidar\.json|edges\.json|surfaces\.json)$|^surfaces\//;
+// The phone's own notes about work it has not finished. They mean nothing here.
+const NOTES = /^(arranging|unfinished|underway|tape-unreadable)\.json$|^surfaces\.part(\/|$)/;
+// Photos, depth maps and models never change once a scan is made.
+const FIXED = /^(photos|depth)\/|\.usdz$|^capturedroom\.json$/;
+function lacking(id, files) {
+  return files.filter(f => {
+    if (f.path === 'tape.json') return true;                 // sizes measured by hand: always looked at, never guessed about
+    let st; try { st = fs.statSync(path.join(SCANS, id, f.path)); } catch (e) { return true; }
+    return st.size !== f.size || (!FIXED.test(f.path) && Math.abs(st.mtimeMs - f.at) > 2000);
+  });
+}
+// Copies what this Mac does not have yet off the phone. With `steps`, each step is a line of
+// JSON instead of words: that is how the viewer's button follows it (`startPhoneJob` below).
+//   { step: 'looking' }  { step: 'copying', phone, n, of }  { step: 'measuring', name, n, of }
+//   { step: 'done', phone, scans: [ids], added: [ids], unreadable: [ids] }  { step: 'failed', why, detail }
+async function pull(steps) {
+  const tell = (o, words) => { if (steps) fs.writeSync(1, JSON.stringify(o) + '\n'); else if (words) console.log(words); };
+  const fail = (why, detail) => { if (steps) tell({ step: 'failed', why, detail: String(detail || '').trim().slice(0, 2000) }); else console.error(why + (detail ? '\n' + String(detail).trim() : '')); process.exit(1); };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'roomprint-pull-')), from = path.join(tmp, 'scans');
+  process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+  tell({ step: 'looking' });
+  let phone, files;
+  try { phone = reachPhone(); } catch (e) { fail('Xcode could not look for the iPhone. Open Xcode once, then try again.', e.message); }
+  if (!phone) fail(NO_PHONE);
+  try { files = phone.files(); } catch (e) {
+    fail(/ContainerLookupError/.test(e.message) ? 'Roomprint is not on ' + phone.name + ' yet.' : phone.name + ' could not be reached. Connect it with its cable and unlock it.', e.message);
+  }
+  const there = {};
+  files.forEach(f => { const cut = f.path.indexOf('/'); if (cut > 0) (there[f.path.slice(0, cut)] = there[f.path.slice(0, cut)] || []).push(Object.assign({}, f, { path: f.path.slice(cut + 1) })); });
+  const ids = Object.keys(there).filter(id => safeName(id) === id && there[id].some(f => f.path === 'raw.json')).sort();
+  const isNew = id => !fs.existsSync(path.join(SCANS, id, 'raw.json')), added = ids.filter(isNew);
+  // A new scan comes over whole; of one that is here already, only what is new in it.
+  const jobs = [];
+  ids.forEach(id => {
+    const want = isNew(id) ? there[id] : lacking(id, there[id].filter(f => !MADE.test(f.path) && !NOTES.test(f.path)));
+    if (!want.length) return;
+    if (isNew(id) || want.length > 25) jobs.push({ rel: id, files: there[id].length });
+    else [...new Set(['raw.json'].concat(want.map(f => f.path)))].forEach(f => jobs.push({ rel: id + '/' + f, files: 1 }));
+  });
+  const of = jobs.reduce((n, j) => n + j.files, 0), arrived = () => { try { return fs.readdirSync(from, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).length; } catch (e) { return 0; } };
+  if (of) {
+    tell({ step: 'copying', phone: phone.name, n: 0, of }, 'Copying ' + of + ' file' + (of === 1 ? '' : 's') + ' from ' + phone.name + ' ...');
+    const count = setInterval(() => tell({ step: 'copying', phone: phone.name, n: Math.min(of, arrived()), of }), 500);
+    try {
+      for (const j of jobs) { const to = path.join(from, j.rel); fs.mkdirSync(path.dirname(to), { recursive: true }); await phone.copy(j.rel, to); }
+    } catch (e) { clearInterval(count); fail('The copying from ' + phone.name + ' was cut short. Keep it unlocked and near, then try again: nothing was changed here.', e.message); }
+    clearInterval(count);
+  }
+  // Measured: what came over, and what was last measured by an older version of this code.
+  const code = Math.max(...['Resources/roomprint-core.js', 'Resources/roomprint-lidar.js', 'Scan/PhotoEdges.swift'].map(f => fs.statSync(path.join(ROOT, 'ios/Roomprint', f)).mtimeMs));
+  const old = id => { try { return fs.statSync(path.join(SCANS, id, 'lidar.json')).mtimeMs < code; } catch (e) { return false; } };
+  const came = id => fs.existsSync(path.join(from, id)), todo = ids.filter(id => came(id) || old(id)), bad = [];
+  todo.forEach((id, i) => {
+    const dir = path.join(came(id) ? from : SCANS, id);
+    let title;
+    try { title = JSON.parse(fs.readFileSync(path.join(dir, 'raw.json'), 'utf8')).name || id; } catch (e) { bad.push(id); return; }
+    tell({ step: 'measuring', name: title, n: i + 1, of: todo.length });
+    try { importFolder(dir, steps); } catch (e) { bad.push(id); if (!steps) console.error('  ' + id + ' could not be read: ' + e.message); }
+  });
+  const good = ids.filter(id => !bad.includes(id)), fresh = added.filter(id => !bad.includes(id));
+  tell({ step: 'done', phone: phone.name, scans: good, added: fresh, unreadable: bad },
+    !ids.length ? 'There are no scans on ' + phone.name + ' yet.' : (fresh.length ? fresh.length + ' new' : 'Nothing new') + '. ' + good.length + ' of the phone\'s scans are in ' + SCANS + '. Run `roomprint` to look at them.');
+}
+// Builds the app and puts it on the phone. With `steps`, as for `pull`:
+//   { step: 'looking' }  { step: 'building', phone }  { step: 'installing', phone }
+//   { step: 'done', phone, until }  { step: 'failed', why, detail }
+const APP = path.join(ROOT, 'ios/build/Build/Products/Release-iphoneos/Roomprint.app');
+async function phone(args, steps) {
+  const tell = (o, words) => { if (steps) fs.writeSync(1, JSON.stringify(o) + '\n'); else if (words) console.log(words); };
+  const fail = (why, detail) => { if (steps) tell({ step: 'failed', why, detail: String(detail || '').trim().slice(0, 2000) }); else console.error((detail ? String(detail).trim() + '\n\n' : '') + why); process.exit(1); };
+  tell({ step: 'looking' });
+  if (process.env.ROOMPRINT_PULL_FROM) {                    // the tests' stand-in: every step, and no phone
+    const name = 'the test phone', wait = () => new Promise(r => setTimeout(r, 700));
+    if (!fs.existsSync(process.env.ROOMPRINT_PULL_FROM)) fail(NO_PHONE);
+    tell({ step: 'building', phone: name }); await wait(); tell({ step: 'installing', phone: name }); await wait();
+    return tell({ step: 'done', phone: name, until: new Date(Date.now() + 6e8).toISOString() });
+  }
+  let list;
+  try { list = devices(); } catch (e) { fail('Xcode could not look for the iPhone. Open Xcode once, then try again.', e.message); }
+  if (!list.length) fail(NO_PHONE);
+  const to = list.find(d => d.state === 'connected') || list[0], name = to.name || 'the iPhone';
+  tell({ step: 'building', phone: name }, 'Building for ' + name + (to.model ? ' (' + to.model + ')' : '') + ' ...');
+  const build = ['-project', path.join(ROOT, 'ios/Roomprint.xcodeproj'), '-scheme', 'Roomprint', '-configuration', 'Release',
+    '-destination', 'id=' + to.udid, '-derivedDataPath', path.join(ROOT, 'ios', 'build'), '-allowProvisioningUpdates'];
+  const team = args.find(a => !a.startsWith('--')) || process.env.ROOMPRINT_TEAM || lastTeam();
+  if (team) build.push('DEVELOPMENT_TEAM=' + team);
+  const made = spawnSync('xcodebuild', build.concat('build'), { env: xenv, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const lines = [...new Set((made.stdout + made.stderr).split('\n').filter(l => /error:|BUILD (SUCCEEDED|FAILED)/.test(l)))].join('\n');
+  if (made.status !== 0) fail('Xcode could not build the app. If it is about signing or a team: open ios/Roomprint.xcodeproj in Xcode, sign in under Settings > Accounts, and pick your team under Signing & Capabilities.', lines);
+  tell({ step: 'installing', phone: name }, lines);
+  const put = spawnSync('xcrun', ['devicectl', 'device', 'install', 'app', '--device', to.id, APP], { env: xenv, encoding: 'utf8' });
+  if (put.status !== 0) fail('The app was built but could not be put on ' + name + '. Connect it with its cable and unlock it.', put.stderr || put.stdout);
+  if (team) fs.writeFileSync(SETTINGS, JSON.stringify({ team }, null, 1));
+  const until = goodUntil();
+  tell({ step: 'done', phone: name, until }, 'Roomprint is on ' + name + (until ? ', and opens until ' + new Date(until).toLocaleString() : '') + '. The scans on it stay.\n' +
+    '(If it says "Untrusted Developer": Settings > General > VPN & Device Management.)');
+}
+// The app is signed for a while only: seven days with a free Apple ID, a year with a paid one.
+// The date, and the team it was signed for, are in the profile inside the app that was built last.
+function profile(key) {
+  try {
+    const plist = execFileSync('security', ['cms', '-D', '-i', path.join(APP, 'embedded.mobileprovision')], { stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('plutil', ['-extract', key, 'raw', '-'], { input: plist, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }).trim() || null;
+  } catch (e) { return null; }
+}
+function goodUntil() { return profile('ExpirationDate'); }
+// The project itself names no team, because that is one person's. The one that worked last is
+// remembered beside the scans.
+const SETTINGS = path.join(HOME, 'settings.json');
+function lastTeam() {
+  try { return JSON.parse(fs.readFileSync(SETTINGS, 'utf8')).team || profile('TeamIdentifier.0'); } catch (e) { return profile('TeamIdentifier.0'); }
+}
+
+// The viewer's two phone buttons. Each runs this same command in a process of its own, so that
+// the viewer keeps answering, and keeps the last step it told of. One at a time.
+const phoneJobs = { pull: { step: 'none' }, phone: { step: 'none' } }, ENDED = ['none', 'done', 'failed'];
+function startPhoneJob(kind) {
+  if (Object.keys(phoneJobs).some(k => k !== kind && !ENDED.includes(phoneJobs[k].step))) return { step: 'failed', why: 'The phone is busy with the other job. Try again when that is done.' };
+  if (!ENDED.includes(phoneJobs[kind].step)) return phoneJobs[kind];
+  phoneJobs[kind] = { step: 'looking' };
+  const child = spawn(process.execPath, [__filename, kind, '--steps'], { stdio: ['ignore', 'pipe', 'ignore'], env: process.env });
+  let rest = '';
+  child.stdout.on('data', d => { const lines = (rest + d).split('\n'); rest = lines.pop(); lines.forEach(l => { try { phoneJobs[kind] = JSON.parse(l); } catch (e) { /* not one of its steps */ } }); });
+  const stopped = () => { if (!['done', 'failed'].includes(phoneJobs[kind].step)) phoneJobs[kind] = { step: 'failed', why: 'It stopped before it was finished. Try again.' }; };
+  child.on('error', stopped); child.on('close', stopped);
+  return phoneJobs[kind];
+}
+
+// ---------- commands ----------
+
+async function main() {
+  const [cmd, ...args] = process.argv.slice(2);
+  if (!cmd || cmd === 'open') {
+    if (!(await isUp())) {
+      fs.mkdirSync(HOME, { recursive: true });
+      const log = fs.openSync(path.join(HOME, 'server.log'), 'a');
+      spawn(process.execPath, [__filename, 'serve'], { detached: true, stdio: ['ignore', log, log] }).unref();
+      for (let i = 0; i < 30 && !(await isUp()); i++) await new Promise(r => setTimeout(r, 100));
+    }
+    const url = 'http://127.0.0.1:' + PORT + '/' + (args[0] ? '#' + encodeURIComponent(args[0]) : '');
+    console.log(url);
+    if (!process.env.ROOMPRINT_NO_OPEN) spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
+    return;
+  }
+  if (cmd === 'serve') return serve();
+  if (cmd === 'list') {
+    const all = scanDirs().map(describe);
+    if (!all.length) return console.log('No scans yet.');
+    all.forEach(s => console.log(s.id.padEnd(34) + (s.error ? 'unreadable: ' + s.error : '"' + s.name + '"  ' + s.summary.floorArea + ' m²  ' + s.summary.objects + ' objects  ' + s.summary.photos + ' photos' + (s.designs.length ? '  designs: ' + s.designs.join(', ') : ''))));
+    return;
+  }
+  if (cmd === 'brief' || cmd === 'apply') {
+    const scan = scanById(args[0]);
+    if (!scan) { console.error('No scan called "' + args[0] + '". Try `roomprint list`.'); process.exit(1); }
+    const room = loadRoom(scan);
+    if (cmd === 'brief') return console.log(core.brief(room, { photos: core.pickPhotos(room, 8), embed: args.includes('--data') }));
+    const edits = core.parseEdits(fs.readFileSync(args[1], 'utf8'));
+    if (!edits) { console.error('No edit list found in ' + args[1]); process.exit(1); }
+    const r = core.applyEdits(room, edits);
+    r.log.forEach(l => console.log((l.ok ? '  done   ' : '  FAILED ') + l.message));
+    r.warnings.forEach(w => console.log('  warning: ' + w.message));
+    if (args.includes('--save')) {
+      const name = safeName(edits.name || 'design');
+      fs.mkdirSync(path.join(scan.dir, 'designs'), { recursive: true });
+      fs.writeFileSync(path.join(scan.dir, 'designs', name + '.json'), JSON.stringify(Object.assign({ roomprintEdits: core.VERSION }, edits, { name, savedAt: new Date().toISOString() }), null, 1));
+      console.log('saved as design "' + name + '"');
+    }
+    return;
+  }
+  if (cmd === 'sizes') {
+    const scan = args[0] ? scanById(args[0]) : scanDirs().filter(s => s.kind === 'scan').pop();
+    if (!scan) { console.error('No such scan. Try `roomprint list`.'); process.exit(1); }
+    return console.log(core.measuresText(loadRoom(scan), readTape(scan.dir)));
+  }
+  if (cmd === 'import') {
+    if (!args[0]) { console.error('roomprint import FOLDER-or-ZIP'); process.exit(1); }
+    const n = importPath(args[0]);
+    return console.log(n ? n + ' scan(s) imported.' : 'No scan (a folder with raw.json) found there.');
+  }
+  if (cmd === 'check' || cmd === 'align') {
+    const scan = args[0] ? scanById(args[0]) : scanDirs().filter(s => s.kind === 'scan').pop();
+    if (!scan) { console.error('No such scan. Try `roomprint list`.'); process.exit(1); }
+    console.log('  ' + scan.id);
+    sayCheck(checkFolder(scan.dir));
+    if (scan.kind === 'scan') writeDerived(scan.dir);
+    return;
+  }
+  if (cmd === 'pull') return pull(args.includes('--steps'));
+  if (cmd === 'phone') return phone(args, args.includes('--steps'));
+  if (cmd === 'devices') return console.log(devices());
+  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 16).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+}
+main().catch(e => { console.error(e.message || e); process.exit(1); });

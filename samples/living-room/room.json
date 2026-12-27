@@ -1,0 +1,1698 @@
+{
+ "format": "roomprint",
+ "version": "0.1",
+ "id": "sample-living-room",
+ "name": "Sample living room",
+ "capturedAt": "2026-12-23T12:00:00Z",
+ "source": {
+  "device": null,
+  "system": null,
+  "method": "a made-up sample (no phone involved) in the same shape as an Apple RoomPlan scan",
+  "app": "tools/make-sample.js"
+ },
+ "units": "metres",
+ "axes": "x right on the plan, z down the plan, y up from the floor; origin at the top-left corner of the bounding box, floor level; yaw in degrees, counter-clockwise seen from above",
+ "scanToRoom": [
+  0.920505,
+  0,
+  0.390731,
+  0,
+  0,
+  1,
+  0,
+  0,
+  -0.390731,
+  0,
+  0.920505,
+  0,
+  -0.923145,
+  1.1,
+  -1.152304,
+  1
+ ],
+ "floor": {
+  "id": "floor",
+  "outline": [
+   [
+    0,
+    0
+   ],
+   [
+    5.2,
+    0
+   ],
+   [
+    5.2,
+    3.8
+   ],
+   [
+    0,
+    3.8
+   ]
+  ],
+  "outlineSource": "floor corners (floor frame)"
+ },
+ "walls": [
+  {
+   "id": "wall-1",
+   "kind": "wall",
+   "width": 5.2,
+   "height": 2.601,
+   "center": [
+    2.6,
+    1.301,
+    0
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "edgesSeen": [
+    "top",
+    "right",
+    "bottom",
+    "left"
+   ],
+   "scanId": "SAMPLE-0001",
+   "scanHeight": 2.6,
+   "heightPm": 0.01
+  },
+  {
+   "id": "wall-2",
+   "kind": "wall",
+   "width": 3.8,
+   "height": 2.601,
+   "center": [
+    5.2,
+    1.301,
+    1.9
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "edgesSeen": [
+    "top",
+    "right",
+    "bottom",
+    "left"
+   ],
+   "scanId": "SAMPLE-0002",
+   "scanHeight": 2.6
+  },
+  {
+   "id": "wall-3",
+   "kind": "wall",
+   "width": 5.2,
+   "height": 2.601,
+   "center": [
+    2.6,
+    1.301,
+    3.8
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "edgesSeen": [
+    "top",
+    "right",
+    "bottom",
+    "left"
+   ],
+   "scanId": "SAMPLE-0003",
+   "scanHeight": 2.6
+  },
+  {
+   "id": "wall-4",
+   "kind": "wall",
+   "width": 3.8,
+   "height": 2.601,
+   "center": [
+    0,
+    1.301,
+    1.9
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "edgesSeen": [
+    "top",
+    "right",
+    "bottom",
+    "left"
+   ],
+   "scanId": "SAMPLE-0004",
+   "scanHeight": 2.6,
+   "heightPm": 0.01
+  }
+ ],
+ "openings": [
+  {
+   "id": "window-1",
+   "kind": "window",
+   "width": 1.2,
+   "height": 1.2,
+   "center": [
+    1,
+    1.5,
+    0
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "scanId": "SAMPLE-0006",
+   "wall": "wall-1"
+  },
+  {
+   "id": "window-2",
+   "kind": "window",
+   "width": 0.9,
+   "height": 1.2,
+   "center": [
+    4.5,
+    1.5,
+    0
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "scanId": "SAMPLE-0007",
+   "wall": "wall-1"
+  },
+  {
+   "id": "door-1",
+   "kind": "door",
+   "width": 0.85,
+   "height": 2.04,
+   "center": [
+    0,
+    1.02,
+    3
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "isOpen": false,
+   "scanId": "SAMPLE-0005",
+   "wall": "wall-4"
+  },
+  {
+   "id": "opening-1",
+   "kind": "opening",
+   "width": 0.9,
+   "height": 2.1,
+   "center": [
+    5.2,
+    1.05,
+    3
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "scanId": "SAMPLE-0009",
+   "wall": "wall-2"
+  },
+  {
+   "id": "window-3",
+   "kind": "window",
+   "width": 1.6,
+   "height": 1,
+   "center": [
+    2.3,
+    1.6,
+    3.8
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "scanId": "SAMPLE-0008",
+   "wall": "wall-3"
+  }
+ ],
+ "objects": [
+  {
+   "id": "armchair-1",
+   "kind": "armchair",
+   "label": "armchair",
+   "size": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "center": [
+    0.95,
+    0.4,
+    2.15
+   ],
+   "yaw": 150,
+   "confidence": "medium",
+   "attributes": {
+    "SofaType": "singleSeat"
+   },
+   "scanId": "SAMPLE-0021"
+  },
+  {
+   "id": "chair-1",
+   "kind": "chair",
+   "label": "dining chair",
+   "size": [
+    0.45,
+    0.9,
+    0.48
+   ],
+   "center": [
+    3.55,
+    0.45,
+    1.3
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "attributes": {
+    "ChairType": "dining",
+    "ChairLegType": "four",
+    "ChairArmType": "missing",
+    "ChairBackType": "existing"
+   },
+   "scanId": "SAMPLE-0016"
+  },
+  {
+   "id": "chair-2",
+   "kind": "chair",
+   "label": "dining chair",
+   "size": [
+    0.45,
+    0.9,
+    0.48
+   ],
+   "center": [
+    4.85,
+    0.45,
+    1.3
+   ],
+   "yaw": -90,
+   "confidence": "high",
+   "attributes": {
+    "ChairType": "dining",
+    "ChairLegType": "four",
+    "ChairArmType": "missing",
+    "ChairBackType": "existing"
+   },
+   "scanId": "SAMPLE-0018"
+  },
+  {
+   "id": "chair-3",
+   "kind": "chair",
+   "label": "dining chair",
+   "size": [
+    0.45,
+    0.9,
+    0.48
+   ],
+   "center": [
+    3.55,
+    0.45,
+    1.9
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "attributes": {
+    "ChairType": "dining",
+    "ChairLegType": "four",
+    "ChairArmType": "missing",
+    "ChairBackType": "existing"
+   },
+   "scanId": "SAMPLE-0017"
+  },
+  {
+   "id": "chair-4",
+   "kind": "chair",
+   "label": "dining chair",
+   "size": [
+    0.45,
+    0.9,
+    0.48
+   ],
+   "center": [
+    4.85,
+    0.45,
+    1.9
+   ],
+   "yaw": -90,
+   "confidence": "high",
+   "attributes": {
+    "ChairType": "dining",
+    "ChairLegType": "four",
+    "ChairArmType": "missing",
+    "ChairBackType": "existing"
+   },
+   "scanId": "SAMPLE-0019"
+  },
+  {
+   "id": "sofa-1",
+   "kind": "sofa",
+   "label": "sofa",
+   "size": [
+    2.1,
+    0.85,
+    0.95
+   ],
+   "center": [
+    2.3,
+    0.425,
+    3.3
+   ],
+   "yaw": 180,
+   "confidence": "high",
+   "attributes": {
+    "SofaType": "rectangular"
+   },
+   "scanId": "SAMPLE-0011"
+  },
+  {
+   "id": "storage-1",
+   "kind": "storage",
+   "label": "cabinet",
+   "size": [
+    1.6,
+    0.5,
+    0.42
+   ],
+   "center": [
+    3,
+    0.25,
+    0.25
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "attributes": {
+    "StorageType": "cabinet"
+   },
+   "scanId": "SAMPLE-0013",
+   "measured": {
+    "height": {
+     "by": "lidar",
+     "pm": 0.01,
+     "scan": 0.5,
+     "photos": 5
+    }
+   }
+  },
+  {
+   "id": "storage-2",
+   "kind": "storage",
+   "label": "shelves",
+   "size": [
+    0.8,
+    1.9,
+    0.35
+   ],
+   "center": [
+    0.2,
+    0.95,
+    1.2
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "attributes": {
+    "StorageType": "shelf"
+   },
+   "scanId": "SAMPLE-0020"
+  },
+  {
+   "id": "table-1",
+   "kind": "table",
+   "label": "dining table",
+   "size": [
+    1.406,
+    0.75,
+    0.799
+   ],
+   "center": [
+    4.195,
+    0.375,
+    1.603
+   ],
+   "yaw": 90,
+   "confidence": "high",
+   "attributes": {
+    "TableType": "dining",
+    "TableShapeType": "rectangular"
+   },
+   "scanId": "SAMPLE-0015",
+   "measured": {
+    "height": {
+     "by": "lidar",
+     "pm": 0.01,
+     "scan": 0.75,
+     "photos": 7
+    },
+    "width": {
+     "by": "lidar",
+     "pm": 0.04,
+     "scan": 1.4,
+     "photos": 5
+    },
+    "depth": {
+     "by": "lidar",
+     "pm": 0.05,
+     "scan": 0.8,
+     "photos": 5
+    }
+   }
+  },
+  {
+   "id": "table-2",
+   "kind": "table",
+   "label": "coffee table",
+   "size": [
+    1.102,
+    0.42,
+    0.602
+   ],
+   "center": [
+    2.301,
+    0.21,
+    2.2
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "attributes": {
+    "TableType": "coffee",
+    "TableShapeType": "rectangular"
+   },
+   "scanId": "SAMPLE-0012",
+   "measured": {
+    "height": {
+     "by": "lidar",
+     "pm": 0.01,
+     "scan": 0.42,
+     "photos": 13
+    },
+    "width": {
+     "by": "lidar",
+     "pm": 0.02,
+     "scan": 1.1,
+     "photos": 10
+    },
+    "depth": {
+     "by": "lidar",
+     "pm": 0.02,
+     "scan": 0.6,
+     "photos": 12
+    }
+   }
+  },
+  {
+   "id": "tv-1",
+   "kind": "tv",
+   "label": "television",
+   "size": [
+    1.25,
+    0.72,
+    0.08
+   ],
+   "center": [
+    3,
+    0.86,
+    0.2
+   ],
+   "yaw": 0,
+   "confidence": "high",
+   "scanId": "SAMPLE-0014",
+   "on": "storage-1"
+  }
+ ],
+ "sections": [
+  {
+   "label": "livingRoom",
+   "center": [
+    2.3,
+    2.6
+   ]
+  },
+  {
+   "label": "diningRoom",
+   "center": [
+    4.2,
+    1.6
+   ]
+  }
+ ],
+ "photos": [
+  {
+   "id": "photo-01",
+   "file": "photos/01.jpg",
+   "cameraToRoom": [
+    -0.241922,
+    -0.970296,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -0.970296,
+    0.241922,
+    0,
+    0,
+    2,
+    1.45,
+    1.9,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 0,
+   "turning": 0,
+   "depth": {
+    "file": "depth/01.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2,
+    1.45,
+    1.9
+   ],
+   "lookingDeg": 0,
+   "pitchDeg": -14,
+   "looking": "toward the right of the plan",
+   "sees": [
+    "chair-1",
+    "chair-2",
+    "chair-3",
+    "chair-4",
+    "table-1",
+    "opening-1"
+   ]
+  },
+  {
+   "id": "photo-02",
+   "file": "photos/02.jpg",
+   "cameraToRoom": [
+    -0.209511,
+    -0.970296,
+    0.120961,
+    0,
+    0.5,
+    0,
+    0.866025,
+    0,
+    -0.840301,
+    0.241922,
+    0.485148,
+    0,
+    2.093782,
+    1.45,
+    2.15,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 1.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/02.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.09,
+    1.45,
+    2.15
+   ],
+   "lookingDeg": 30,
+   "pitchDeg": -14,
+   "looking": "toward the top-right of the plan",
+   "sees": [
+    "chair-1",
+    "chair-2",
+    "chair-3",
+    "chair-4",
+    "table-1",
+    "window-2"
+   ]
+  },
+  {
+   "id": "photo-03",
+   "file": "photos/03.jpg",
+   "cameraToRoom": [
+    -0.120961,
+    -0.970296,
+    0.209511,
+    0,
+    0.866025,
+    0,
+    0.5,
+    0,
+    -0.485148,
+    0.241922,
+    0.840301,
+    0,
+    2.35,
+    1.45,
+    2.333013,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 3,
+   "turning": 0,
+   "depth": {
+    "file": "depth/03.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.35,
+    1.45,
+    2.33
+   ],
+   "lookingDeg": 60,
+   "pitchDeg": -14,
+   "looking": "toward the top-right of the plan",
+   "sees": [
+    "chair-1",
+    "storage-1",
+    "tv-1",
+    "window-2"
+   ]
+  },
+  {
+   "id": "photo-04",
+   "file": "photos/04.jpg",
+   "cameraToRoom": [
+    0,
+    -0.970296,
+    0.241922,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0.241922,
+    0.970296,
+    0,
+    2.7,
+    1.45,
+    2.4,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 4.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/04.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.7,
+    1.45,
+    2.4
+   ],
+   "lookingDeg": 90,
+   "pitchDeg": -14,
+   "looking": "toward the top of the plan",
+   "sees": [
+    "storage-1",
+    "tv-1"
+   ]
+  },
+  {
+   "id": "photo-05",
+   "file": "photos/05.jpg",
+   "cameraToRoom": [
+    0.120961,
+    -0.970296,
+    0.209511,
+    0,
+    0.866025,
+    0,
+    -0.5,
+    0,
+    0.485148,
+    0.241922,
+    0.840301,
+    0,
+    3.05,
+    1.45,
+    2.333013,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 6,
+   "turning": 0,
+   "depth": {
+    "file": "depth/05.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.05,
+    1.45,
+    2.33
+   ],
+   "lookingDeg": 120,
+   "pitchDeg": -14,
+   "looking": "toward the top-left of the plan",
+   "sees": [
+    "window-1"
+   ]
+  },
+  {
+   "id": "photo-06",
+   "file": "photos/06.jpg",
+   "cameraToRoom": [
+    0.209511,
+    -0.970296,
+    0.120961,
+    0,
+    0.5,
+    0,
+    -0.866025,
+    0,
+    0.840301,
+    0.241922,
+    0.485148,
+    0,
+    3.306218,
+    1.45,
+    2.15,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 7.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/06.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.31,
+    1.45,
+    2.15
+   ],
+   "lookingDeg": 150,
+   "pitchDeg": -14,
+   "looking": "toward the top-left of the plan",
+   "sees": [
+    "storage-2",
+    "window-1"
+   ]
+  },
+  {
+   "id": "photo-07",
+   "file": "photos/07.jpg",
+   "cameraToRoom": [
+    0.241922,
+    -0.970296,
+    0,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    0.970296,
+    0.241922,
+    0,
+    0,
+    3.4,
+    1.45,
+    1.9,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 9,
+   "turning": 0,
+   "depth": {
+    "file": "depth/07.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.4,
+    1.45,
+    1.9
+   ],
+   "lookingDeg": 180,
+   "pitchDeg": -14,
+   "looking": "toward the left of the plan",
+   "sees": [
+    "armchair-1",
+    "storage-2",
+    "door-1"
+   ]
+  },
+  {
+   "id": "photo-08",
+   "file": "photos/08.jpg",
+   "cameraToRoom": [
+    0.209511,
+    -0.970296,
+    -0.120961,
+    0,
+    -0.5,
+    0,
+    -0.866025,
+    0,
+    0.840301,
+    0.241922,
+    -0.485148,
+    0,
+    3.306218,
+    1.45,
+    1.65,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 10.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/08.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.31,
+    1.45,
+    1.65
+   ],
+   "lookingDeg": -150,
+   "pitchDeg": -14,
+   "looking": "toward the bottom-left of the plan",
+   "sees": [
+    "armchair-1",
+    "door-1"
+   ]
+  },
+  {
+   "id": "photo-09",
+   "file": "photos/09.jpg",
+   "cameraToRoom": [
+    0.120961,
+    -0.970296,
+    -0.209511,
+    0,
+    -0.866025,
+    0,
+    -0.5,
+    0,
+    0.485148,
+    0.241922,
+    -0.840301,
+    0,
+    3.05,
+    1.45,
+    1.466987,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 12,
+   "turning": 0,
+   "depth": {
+    "file": "depth/09.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.05,
+    1.45,
+    1.47
+   ],
+   "lookingDeg": -120,
+   "pitchDeg": -14,
+   "looking": "toward the bottom-left of the plan",
+   "sees": [
+    "sofa-1",
+    "window-3"
+   ]
+  },
+  {
+   "id": "photo-10",
+   "file": "photos/10.jpg",
+   "cameraToRoom": [
+    0,
+    -0.970296,
+    -0.241922,
+    0,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    0.241922,
+    -0.970296,
+    0,
+    2.7,
+    1.45,
+    1.4,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 13.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/10.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.7,
+    1.45,
+    1.4
+   ],
+   "lookingDeg": -90,
+   "pitchDeg": -14,
+   "looking": "toward the bottom of the plan",
+   "sees": [
+    "sofa-1",
+    "window-3"
+   ]
+  },
+  {
+   "id": "photo-11",
+   "file": "photos/11.jpg",
+   "cameraToRoom": [
+    -0.120961,
+    -0.970296,
+    -0.209511,
+    0,
+    -0.866025,
+    0,
+    0.5,
+    0,
+    -0.485148,
+    0.241922,
+    -0.840301,
+    0,
+    2.35,
+    1.45,
+    1.466987,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 15,
+   "turning": 0,
+   "depth": {
+    "file": "depth/11.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.35,
+    1.45,
+    1.47
+   ],
+   "lookingDeg": -60,
+   "pitchDeg": -14,
+   "looking": "toward the bottom-right of the plan",
+   "sees": []
+  },
+  {
+   "id": "photo-12",
+   "file": "photos/12.jpg",
+   "cameraToRoom": [
+    -0.209511,
+    -0.970296,
+    -0.120961,
+    0,
+    -0.5,
+    0,
+    0.866025,
+    0,
+    -0.840301,
+    0.241922,
+    -0.485148,
+    0,
+    2.093782,
+    1.45,
+    1.65,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 16.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/12.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.09,
+    1.45,
+    1.65
+   ],
+   "lookingDeg": -30,
+   "pitchDeg": -14,
+   "looking": "toward the bottom-right of the plan",
+   "sees": [
+    "chair-3",
+    "chair-4",
+    "opening-1"
+   ]
+  },
+  {
+   "id": "photo-13",
+   "file": "photos/13.jpg",
+   "cameraToRoom": [
+    -0.35986,
+    -0.882948,
+    -0.301504,
+    0,
+    -0.64222,
+    0,
+    0.76652,
+    0,
+    -0.676797,
+    0.469472,
+    -0.567046,
+    0,
+    0.75,
+    1.45,
+    0.75,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 18,
+   "turning": 0,
+   "depth": {
+    "file": "depth/13.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    0.75,
+    1.45,
+    0.75
+   ],
+   "lookingDeg": -40,
+   "pitchDeg": -28,
+   "looking": "toward the bottom-right of the plan",
+   "sees": [
+    "chair-3",
+    "chair-4",
+    "sofa-1",
+    "table-1",
+    "table-2",
+    "opening-1"
+   ]
+  },
+  {
+   "id": "photo-14",
+   "file": "photos/14.jpg",
+   "cameraToRoom": [
+    -0.027799,
+    -0.857167,
+    -0.514287,
+    0,
+    -0.998542,
+    0,
+    0.053975,
+    0,
+    -0.046266,
+    0.515038,
+    -0.855918,
+    0,
+    2.2,
+    1.45,
+    0.75,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 19.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/14.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    2.2,
+    1.45,
+    0.75
+   ],
+   "lookingDeg": -87,
+   "pitchDeg": -31,
+   "looking": "toward the bottom of the plan",
+   "sees": [
+    "sofa-1",
+    "table-2"
+   ]
+  },
+  {
+   "id": "photo-15",
+   "file": "photos/15.jpg",
+   "cameraToRoom": [
+    0.322621,
+    -0.882948,
+    -0.341056,
+    0,
+    -0.726468,
+    0,
+    -0.6872,
+    0,
+    0.606761,
+    0.469472,
+    -0.641434,
+    0,
+    3.75,
+    1.45,
+    0.65,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 21,
+   "turning": 0,
+   "depth": {
+    "file": "depth/15.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.75,
+    1.45,
+    0.65
+   ],
+   "lookingDeg": -133,
+   "pitchDeg": -28,
+   "looking": "toward the bottom-left of the plan",
+   "sees": [
+    "armchair-1",
+    "chair-1",
+    "sofa-1",
+    "table-2",
+    "door-1",
+    "window-3"
+   ]
+  },
+  {
+   "id": "photo-16",
+   "file": "photos/16.jpg",
+   "cameraToRoom": [
+    0.410392,
+    -0.882948,
+    0.227996,
+    0,
+    0.485643,
+    0,
+    -0.874157,
+    0,
+    0.771835,
+    0.469472,
+    0.428797,
+    0,
+    3.9,
+    1.45,
+    3.2,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 22.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/16.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.9,
+    1.45,
+    3.2
+   ],
+   "lookingDeg": 151,
+   "pitchDeg": -28,
+   "looking": "toward the top-left of the plan",
+   "sees": [
+    "armchair-1",
+    "storage-2",
+    "table-2",
+    "window-1"
+   ]
+  },
+  {
+   "id": "photo-17",
+   "file": "photos/17.jpg",
+   "cameraToRoom": [
+    -0.401633,
+    -0.882948,
+    0.243094,
+    0,
+    0.517803,
+    0,
+    0.8555,
+    0,
+    -0.755362,
+    0.469472,
+    0.457193,
+    0,
+    0.6,
+    1.45,
+    3.25,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 24,
+   "turning": 0,
+   "depth": {
+    "file": "depth/17.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    0.6,
+    1.45,
+    3.25
+   ],
+   "lookingDeg": 31,
+   "pitchDeg": -28,
+   "looking": "toward the top-right of the plan",
+   "sees": [
+    "chair-1",
+    "chair-2",
+    "chair-3",
+    "chair-4",
+    "storage-1",
+    "table-1",
+    "table-2",
+    "tv-1",
+    "window-2"
+   ]
+  },
+  {
+   "id": "photo-18",
+   "file": "photos/18.jpg",
+   "cameraToRoom": [
+    -0.248993,
+    -0.913545,
+    0.321616,
+    0,
+    0.790724,
+    0,
+    0.612173,
+    0,
+    -0.559248,
+    0.406737,
+    0.722362,
+    0,
+    3.1,
+    1.45,
+    2.95,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 25.5,
+   "turning": 0,
+   "depth": {
+    "file": "depth/18.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.1,
+    1.45,
+    2.95
+   ],
+   "lookingDeg": 52,
+   "pitchDeg": -24,
+   "looking": "toward the top-right of the plan",
+   "sees": [
+    "chair-1",
+    "chair-2",
+    "chair-3",
+    "chair-4",
+    "table-1",
+    "window-2"
+   ]
+  },
+  {
+   "id": "photo-19",
+   "file": "photos/19.jpg",
+   "cameraToRoom": [
+    0.544639,
+    -0.838671,
+    0,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    0.838671,
+    0.544639,
+    0,
+    0,
+    3.95,
+    1.45,
+    2.66,
+    1
+   ],
+   "intrinsics": [
+    920,
+    920,
+    640,
+    480
+   ],
+   "imageSize": [
+    1280,
+    960
+   ],
+   "rotation": 90,
+   "time": 27,
+   "turning": 0,
+   "depth": {
+    "file": "depth/19.f32",
+    "size": [
+     256,
+     192
+    ]
+   },
+   "position": [
+    3.95,
+    1.45,
+    2.66
+   ],
+   "lookingDeg": 180,
+   "pitchDeg": -33,
+   "looking": "toward the left of the plan",
+   "sees": [
+    "armchair-1",
+    "sofa-1",
+    "storage-2",
+    "table-2",
+    "door-1"
+   ]
+  }
+ ],
+ "sensors": {
+  "depthMaps": 19,
+  "mesh": null,
+  "note": "ray-traced, not measured"
+ },
+ "lidar": {
+  "photos": 19,
+  "points": 232083,
+  "walls": {
+   "wall-1": {
+    "front": {
+     "off": 0,
+     "spread": 0,
+     "photos": 8,
+     "cover": 1
+    }
+   },
+   "wall-2": {
+    "back": {
+     "off": 0,
+     "spread": 0,
+     "photos": 7,
+     "cover": 0.97
+    }
+   },
+   "wall-3": {
+    "back": {
+     "off": 0,
+     "spread": 0,
+     "photos": 9,
+     "cover": 0.94
+    }
+   },
+   "wall-4": {
+    "front": {
+     "off": 0,
+     "spread": 0,
+     "photos": 6,
+     "cover": 0.97
+    }
+   }
+  },
+  "cells": [
+   [
+    4.75,
+    0.25,
+    2.601,
+    1
+   ],
+   [
+    0.75,
+    0.25,
+    2.601,
+    1
+   ],
+   [
+    0.25,
+    0.75,
+    2.601,
+    2
+   ],
+   [
+    0.25,
+    1.25,
+    2.601,
+    2
+   ],
+   [
+    0.25,
+    1.75,
+    2.601,
+    1
+   ],
+   [
+    0.25,
+    2.25,
+    2.601,
+    1
+   ],
+   [
+    0.25,
+    2.75,
+    2.601,
+    2
+   ],
+   [
+    0.25,
+    3.25,
+    2.601,
+    1
+   ],
+   [
+    4.75,
+    3.25,
+    2.601,
+    1
+   ]
+  ]
+ },
+ "ceiling": {
+  "height": 2.601,
+  "low": 2.601,
+  "high": 2.601,
+  "places": 9,
+  "by": "lidar",
+  "pm": 0.01,
+  "scan": 2.6
+ }
+}

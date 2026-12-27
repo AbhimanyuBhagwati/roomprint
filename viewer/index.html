@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roomprint</title>
+<link rel="icon" type="image/png" href="./icon.png">
+<script>
+  // The theme is set before anything is drawn: the remembered choice, or the system's.
+  (function () {
+    var t = null;
+    try { t = JSON.parse(localStorage.getItem('roomprint.theme')); } catch (e) { /* no storage */ }
+    document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  })();
+</script>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="bar-l">
+      <button class="ib" id="tLeft" data-ic="panelL" aria-label="Show or hide the list" aria-expanded="true" aria-controls="left" data-tip="Hide the list" data-key="["></button>
+      <div class="brand">
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="var(--accent)"/><path d="M6.5 6.5h11v11h-11z M6.5 12.5h3.5 M13 12.5h4.5 M13 12.5v-2 M13 8.5v-2" fill="none" stroke="var(--on-accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Roomprint</span>
+      </div>
+      <button class="pick" id="scan" data-ic="home" aria-label="Room" data-tip="Room"><span class="pk-tx"></span></button>
+      <button class="pick" id="design" data-ic="pencil" aria-label="Design" data-tip="Design: the scan, or a saved set of changes"><span class="pk-tx"></span></button>
+    </div>
+    <div class="seg" id="views" role="group" aria-label="View">
+      <button id="vplan" data-ic="plan" aria-pressed="false" data-tip="Plan" data-key="1">Plan</button>
+      <button id="v3d" data-ic="cube" aria-pressed="true" data-tip="3D" data-key="2">3D</button>
+      <button id="vwalk" data-ic="walk" aria-pressed="false" data-tip="Walk inside" data-key="3">Walk</button>
+    </div>
+    <div class="bar-r">
+      <div class="seg" role="group" aria-label="Units">
+        <button id="uM" aria-pressed="true" data-tip="Metres" data-key="U">m</button>
+        <button id="uFt" aria-pressed="false" data-tip="Feet and inches" data-key="U">ft</button>
+      </div>
+      <button class="ib" id="theme" aria-label="Light or dark" data-tip="Dark theme"></button>
+      <button class="ib" id="help" data-ic="help" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts" data-key="?"></button>
+      <button class="ib" id="tRight" data-ic="panelR" aria-label="Show or hide the inspector" aria-expanded="true" aria-controls="right" data-tip="Hide the inspector" data-key="]"></button>
+    </div>
+  </header>
+
+  <aside id="left" class="side"><div class="pane">
+    <section class="sec">
+      <h2>Room</h2>
+      <div class="stats">
+        <div class="stat"><span class="k">Floor area</span><span class="v" id="fArea">–</span></div>
+        <div class="stat"><span class="k"><span>Ceiling</span><span id="fCeilSure"></span></span><span class="v" id="fCeil">–</span></div>
+      </div>
+      <div class="counts" id="facts"></div>
+      <div class="sub" id="fSize"></div>
+      <button class="btn wide" id="sizes" data-ic="ruler" aria-pressed="false" data-tip="Every size and how sure it is" data-key="S"><span class="grow"><b>Measurements</b><small id="sizesHint"></small></span><span class="go" data-ic="chevR"></span></button>
+    </section>
+    <section class="sec things-sec">
+      <div class="things-head">
+        <h2>Things <span class="n" id="count"></span></h2>
+        <label class="search" data-ic="search"><input type="text" class="field" id="find" placeholder="Find a thing" aria-label="Find a thing" autocomplete="off" spellcheck="false"><button class="ib" id="findClear" data-ic="x" aria-label="Clear the search"></button></label>
+      </div>
+      <div class="things" id="things"></div>
+    </section>
+  </div></aside>
+
+  <main id="stage">
+    <div id="progress" hidden><i></i></div>
+    <canvas id="plan" aria-hidden="true" hidden></canvas>
+    <canvas id="fade" aria-hidden="true"></canvas>
+    <svg id="overlay" aria-hidden="true"></svg>
+    <div id="labels"></div>
+    <div id="tools" role="toolbar" aria-label="Tools" aria-orientation="vertical">
+      <button class="ib" id="select" data-ic="cursor" aria-pressed="true" aria-label="Select and move" data-tip="Select and move" data-key="V" data-tip-at="right"></button>
+      <button class="ib" id="ruler" data-ic="ruler" aria-pressed="false" aria-label="Ruler" data-tip="Ruler: click two points on the plan" data-key="M" data-tip-at="right"></button>
+      <hr>
+      <button class="ib add" id="add" data-ic="plus" aria-label="Add furniture" data-tip="Add furniture" data-key="A" data-tip-at="right"></button>
+      <hr>
+      <button class="ib" id="layers" data-ic="layers" aria-label="Layers" aria-haspopup="true" data-tip="Layers" data-key="L" data-tip-at="right"></button>
+      <button class="ib" id="compare" data-ic="eye" aria-label="Hold to see the room as scanned" data-tip="Hold to see the room as scanned" data-tip-at="right" disabled></button>
+      <button class="ib" id="fit" data-ic="fit" aria-label="Fit to view" data-tip="Fit to view" data-key="F" data-tip-at="right"></button>
+    </div>
+    <div class="pop" id="layersPop" role="group" aria-label="Layers" hidden>
+      <h3>Layers</h3>
+      <button class="sw" role="switch" aria-checked="true" id="tReal" data-tip-at="right"><span>Real floor and walls</span><i></i></button>
+      <button class="sw" role="switch" aria-checked="true" id="tBoxes"><span>Furniture</span><i></i></button>
+      <button class="sw" role="switch" aria-checked="false" id="tNames"><span>Names</span><i></i></button>
+      <button class="sw" role="switch" aria-checked="false" id="tPhotos" data-tip="Where each photo was taken; click a spot to see it" data-tip-at="right"><span>Photo spots</span><i></i></button>
+      <button class="sw" role="switch" aria-checked="true" id="tDims" data-tip="Room sizes on the plan, and the gaps round the selected thing" data-tip-at="right"><span>Dimensions</span><i></i></button>
+      <button class="sw" role="switch" aria-checked="false" id="tCloud" data-tip="Points measured by the phone, coloured from its photos" data-tip-at="right"><span>Measured points</span><i></i></button>
+    </div>
+    <div id="status" role="status"></div>
+    <div id="scale" hidden><i></i><span></span></div>
+    <div id="photo"><button class="ib" id="photoClose" data-ic="x" aria-label="Close photo"></button><img alt=""><div class="photo-foot"><span id="photoSays"></span><button class="btn small" id="photoStand" data-tip="See the room from where this photo was taken">Stand here</button></div></div>
+    <div id="mini" hidden data-tip="Click to go there"><canvas aria-label="Small plan with your place in the room"></canvas></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <div id="loading"><div class="spin"></div><p>Opening the room…</p></div>
+    <div id="empty"><h2>No rooms yet</h2><p>Scan a room with the Roomprint app on the iPhone, then connect the phone to this Mac with its cable, or keep both on the same Wi-Fi.</p><button class="btn primary" id="pullFirst" type="button">Copy scans from the iPhone</button></div>
+  </main>
+
+  <aside id="right" class="side"><div class="pane">
+    <section class="sec">
+      <h2>Selected</h2>
+      <div id="inspector"></div>
+    </section>
+    <section class="sec">
+      <h2>Ask an AI</h2>
+      <div id="talk"></div>
+      <textarea class="field" id="askText" rows="3" placeholder="How can I make this room look good?" aria-label="What would you like changed?"></textarea>
+      <div class="ideas"><button class="idea">Make the dining area feel cosier</button><button class="idea">Where could a sofa go?</button><button class="idea">Add plants and better lighting</button></div>
+      <div class="acts"><button class="pick" id="engine" aria-label="Which AI" data-tip="Which AI answers"><span class="pk-tx"></span></button><button class="btn primary" id="askGo">Ask</button></div>
+      <div id="photosLabel"><button class="sw" role="switch" aria-checked="true" id="sendPhotos"><span>Let it see the photos</span><i></i></button></div>
+      <div class="hint" id="engineNote"></div>
+      <button class="btn quiet small" id="ai">Use another AI (copy and paste)</button>
+    </section>
+    <section class="sec">
+      <h2>Changes and designs</h2>
+      <ul class="warns" id="warns"></ul>
+      <ul class="changes" id="changes"></ul>
+      <div class="save"><input type="text" class="field" id="dname" placeholder="Name this design" aria-label="Design name" autocomplete="off"><button class="btn primary" id="save">Save</button></div>
+      <div class="acts"><button class="btn" id="undo" data-ic="undo" data-tip="Undo the last change" data-key="⌘ Z">Undo</button><button class="btn danger" id="reset" data-tip="Go back to the room as scanned">Clear all</button></div>
+      <div class="foot">Press <kbd>?</kbd> for the keyboard shortcuts.</div>
+    </section>
+  </div>
+  <div class="sheet" id="sizesDlg" role="region" aria-label="Measurements" hidden>
+    <div class="sheet-head">
+      <h1>Measurements</h1>
+      <button class="btn" id="sizesCopy" data-ic="copy">Copy the list</button>
+      <button class="ib round" id="sizesClose" data-ic="x" aria-label="Close measurements" data-tip="Close" data-key="Esc"></button>
+    </div>
+    <div class="sheet-tools">
+      <label class="search" data-ic="search"><input type="text" class="field" id="sizesFind" placeholder="Find a size" aria-label="Find a size" autocomplete="off" spellcheck="false"><button class="ib" id="sizesFindClear" data-ic="x" aria-label="Clear the search"></button></label>
+      <div class="chips" id="sizesFilter" role="group" aria-label="Which sizes to show">
+        <button class="fchip" data-f="all" aria-pressed="true">All</button>
+        <button class="fchip" data-f="backed" aria-pressed="false" data-tip="Measured from the LiDAR points or in the photos">Measured <span class="n"></span></button>
+        <button class="fchip" data-f="check" aria-pressed="false" data-tip="The scanner, the LiDAR points and the photos do not all agree: measure these by hand">To check <span class="n"></span></button>
+        <button class="fchip" data-f="tape" aria-pressed="false" data-tip="Measured by hand">By tape <span class="n"></span></button>
+        <button class="fchip" data-f="rough" aria-pressed="false" data-tip="The scanner's own estimate, not yet checked">Estimates <span class="n"></span></button>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div class="sure">
+        <h2>How sure the sizes are</h2>
+        <div class="tally" id="sizesTally"></div>
+        <p class="note" id="sizesNote"></p>
+        <div class="tape-bar">
+          <span class="hint">Measured something by hand? Press <span data-ic="tape"></span> beside it and type what the tape says, <span id="tapeIn">in centimetres</span>.</span>
+          <span class="said" id="sizesSaid"></span>
+        </div>
+      </div>
+      <div id="sizesList"></div>
+    </div>
+  </div>
+  </aside>
+</div>
+
+<dialog id="aiDlg" aria-label="Redesign with any AI">
+  <div class="dlg-head"><h1>Redesign with any AI</h1><button class="ib" id="aiClose" data-ic="x" aria-label="Close" data-tip="Close" data-key="Esc"></button></div>
+  <div class="dlg-body">
+    <div class="step"><div class="n">1</div><div>
+      <h3>Give it the room</h3>
+      <p>The description below is plain text that Claude, ChatGPT, Gemini or a local model can read. Paste it into a chat, add the floor plan and photos if the chat takes pictures, then say what you want changed.</p>
+      <textarea class="field code" id="briefText" rows="9" readonly aria-label="The room in words"></textarea>
+      <div class="acts">
+        <button class="btn primary" id="copyBrief" data-ic="copy">Copy description</button>
+        <button class="btn" id="bundle" data-ic="folder">Put the description, plan and photos in a folder</button>
+        <span class="said" id="said1"></span>
+      </div>
+    </div></div>
+    <div class="step"><div class="n">2</div><div>
+      <h3>Paste its answer</h3>
+      <p>The whole reply is fine; the list of changes is picked out of it.</p>
+      <textarea class="field code" id="replyText" rows="7" aria-label="The AI's answer" placeholder='{ "roomprintEdits": "0.1", "edits": [ { "op": "move", "id": "sofa-1", "to": [2.4, 3.1] } ] }'></textarea>
+      <div class="acts">
+        <button class="btn primary" id="applyReply">Apply to the room</button>
+        <button class="sw" role="switch" aria-checked="false" id="replace"><span>Start again from the scan</span><i></i></button>
+        <span class="said" id="said2"></span>
+      </div>
+      <ul class="changes" id="replyLog"></ul>
+    </div></div>
+  </div>
+</dialog>
+
+<dialog id="addDlg" aria-label="Add furniture">
+  <div class="dlg-head"><h1>Add furniture</h1><button class="ib" id="addClose" data-ic="x" aria-label="Close" data-tip="Close" data-key="Esc"></button></div>
+  <div class="dlg-body">
+    <div id="shop"></div>
+    <h3>Something else, by size</h3>
+    <div class="own">
+      <label class="fld"><span class="k">What</span><input type="text" class="field" id="aKind" value="desk" autocomplete="off" spellcheck="false"></label>
+      <label class="fld"><span class="k">Width</span><input type="text" class="field" id="aW" inputmode="decimal" autocomplete="off"></label>
+      <label class="fld"><span class="k">Depth</span><input type="text" class="field" id="aD" inputmode="decimal" autocomplete="off"></label>
+      <label class="fld"><span class="k">Height</span><input type="text" class="field" id="aH" inputmode="decimal" autocomplete="off"></label>
+      <label class="fld"><span class="k">Colour</span><input type="color" class="well" id="aColor" value="#c8a06a"></label>
+      <button class="btn primary" id="addGo">Add it</button>
+    </div>
+    <p class="hint" id="addSaid" style="margin-top:8px"></p>
+  </div>
+</dialog>
+
+<dialog id="keysDlg" aria-label="Keyboard shortcuts">
+  <div class="dlg-head"><h1>Keyboard shortcuts</h1><button class="ib" id="keysClose" data-ic="x" aria-label="Close" data-tip="Close" data-key="Esc"></button></div>
+  <div class="dlg-body"><div class="keys">
+    <h3>Looking</h3>
+    <div><span>Plan</span><span><kbd>1</kbd></span></div>
+    <div><span>3D</span><span><kbd>2</kbd></span></div>
+    <div><span>Walk inside</span><span><kbd>3</kbd></span></div>
+    <div><span>Fit to view</span><span><kbd>F</kbd></span></div>
+    <div><span>Go to the selected thing</span><span><kbd>↩</kbd></span></div>
+    <div><span>Metres, or feet and inches</span><span><kbd>U</kbd></span></div>
+    <div><span>Show or hide the list</span><span><kbd>[</kbd></span></div>
+    <div><span>Show or hide the inspector</span><span><kbd>]</kbd></span></div>
+    <h3>Tools</h3>
+    <div><span>Select and move</span><span><kbd>V</kbd></span></div>
+    <div><span>Ruler</span><span><kbd>M</kbd></span></div>
+    <div><span>Add furniture</span><span><kbd>A</kbd></span></div>
+    <div><span>Layers</span><span><kbd>L</kbd></span></div>
+    <div><span>Measurements</span><span><kbd>S</kbd></span></div>
+    <div><span>Put the tool away, close, deselect</span><span><kbd>Esc</kbd></span></div>
+    <h3>The selected thing</h3>
+    <div><span>Turn 15°</span><span><kbd>R</kbd></span></div>
+    <div><span>Turn the other way</span><span><kbd>⇧</kbd><kbd>R</kbd></span></div>
+    <div><span id="kNudge">Nudge 5 cm</span><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span></div>
+    <div><span id="kFine">Nudge 1 cm</span><span><kbd>⇧</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
+    <div><span>Duplicate</span><span><kbd>D</kbd></span></div>
+    <div><span>Remove</span><span><kbd>⌫</kbd></span></div>
+    <div><span>Undo the last change</span><span><kbd>⌘</kbd><kbd>Z</kbd></span></div>
+    <div><span>Drag without catching walls and edges</span><span><kbd>⌥</kbd></span></div>
+    <h3>Walking inside</h3>
+    <div><span>Walk</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+    <div><span>Turn</span><span><kbd>Q</kbd><kbd>E</kbd></span></div>
+    <div><span>Look around</span><span>drag</span></div>
+    <div><span>Go to a place</span><span>click the floor</span></div>
+    <div><span>Go across the room</span><span>click the small plan</span></div>
+    <div><span>Leave</span><span><kbd>Esc</kbd></span></div>
+  </div></div>
+</dialog>
+
+<script src="/core.js"></script>
+<script src="/shapes.js"></script>
+<script src="/arrange.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

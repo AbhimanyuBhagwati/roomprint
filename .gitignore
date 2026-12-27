@@ -1,0 +1,11 @@
+# made by Xcode, and what it remembers about the person who uses it
+ios/build/
+xcuserdata/
+# made by the tests, each time anew
+tests/room/
+node_modules/
+# what somebody does with the sample room in the viewer
+samples/living-room/designs/
+samples/living-room/tape.json
+.scratch/
+.DS_Store
